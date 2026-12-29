@@ -1,0 +1,639 @@
+/* Version 3: after dark. Self-contained; delete app/3 and nothing else notices. */
+
+.page {
+  --bone: #f1eee4;
+  --grey: #8c8c85;
+  --line: #242422;
+  --green: #74e06a;
+  --gutter: clamp(20px, 5vw, 96px);
+  --bar: 44px;
+  position: relative;
+  background: #000;
+  color: var(--bone);
+  font-family: var(--mono), ui-monospace, Menlo, monospace;
+  font-size: clamp(15px, 0.25vw + 13.4px, 18px);
+  line-height: 1.65;
+}
+:global(html):has(.page),
+:global(html):has(.page) body {
+  background: #000;
+}
+.page ::selection {
+  background: var(--green);
+  color: #000;
+}
+.page :focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 4px;
+  border-radius: 0;
+}
+
+.skip {
+  position: absolute;
+  z-index: 40;
+  top: -90px;
+  left: var(--gutter);
+  padding: 10px 16px;
+  background: var(--green);
+  color: #000;
+}
+.skip:focus {
+  top: 6px;
+}
+
+/* ---- the bar at the top, which is also the app ---------------------------- */
+
+.bar {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: var(--bar);
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: #000;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--grey);
+}
+.bar a:hover {
+  color: var(--bone);
+}
+.bar .home {
+  color: var(--bone);
+}
+.barRight {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2vw, 28px);
+  height: 100%;
+}
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.item img {
+  transition: opacity 0.4s;
+}
+.item img[data-dim="true"] {
+  opacity: 0.45;
+}
+.item > span {
+  animation: settle 0.5s ease both;
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.time {
+  color: var(--grey);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- opening -------------------------------------------------------------- */
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 25em);
+  align-content: start;
+  gap: 24px clamp(24px, 5vw, 90px);
+  min-height: 100svh;
+  padding: calc(var(--bar) + clamp(28px, 8svh, 100px)) var(--gutter) 46svh;
+  overflow: hidden;
+}
+.title {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 0 -0.035em;
+  font-family: var(--serif), Georgia, serif;
+  font-weight: 400;
+  font-size: min(23vw, 35svh);
+  line-height: 0.76;
+  letter-spacing: -0.035em;
+}
+.title span {
+  display: block;
+  color: #85857e;
+}
+.pitch {
+  position: relative;
+  z-index: 1;
+  padding-top: clamp(10px, 3.4svh, 44px);
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 26px;
+  margin-top: 2em;
+}
+.get {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 0 22px;
+  background: var(--green);
+  color: #000;
+  font-weight: 500;
+}
+.get:hover {
+  background: #9af08f;
+}
+.how {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-color: #55554f;
+  text-underline-offset: 0.4em;
+}
+.how:hover {
+  text-decoration-color: var(--green);
+}
+.field {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 52svh;
+  touch-action: pan-y;
+}
+
+/* ---- the evening ----------------------------------------------------------- */
+
+.label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--green);
+}
+.log {
+  padding: clamp(60px, 12vh, 140px) var(--gutter) 0;
+}
+.log li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr) minmax(0, 24em);
+  gap: 10px clamp(20px, 4vw, 70px);
+  align-items: baseline;
+  padding: clamp(44px, 10vh, 110px) 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--grey);
+  transition: color 0.5s;
+}
+.log li:first-child {
+  padding-top: 32px;
+}
+.log li:last-child {
+  border: 0;
+  padding-bottom: 24vh;
+}
+.log li[data-now="true"] {
+  color: var(--bone);
+}
+.log time {
+  font-variant-numeric: tabular-nums;
+}
+.log h3 {
+  font-family: var(--serif), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(46px, 7.4vw, 136px);
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+}
+
+.pill {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: flex-start;
+  margin-top: 26px;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+[data-now="true"] .pill {
+  opacity: 1;
+}
+.pill svg {
+  width: 22px;
+  fill: #000;
+  stroke: #fff;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.pill > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 22px 0 0 2px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid rgb(231 226 208 / 0.2);
+  border-radius: 12px;
+  background: #20241d;
+  color: #e7e2d0;
+  font: 600 14px/1.3 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* The app's notice, hanging off the top of the window as it does on a Mac. */
+.card {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 50%;
+  display: grid;
+  grid-template-columns: 150fr 318fr;
+  width: min(468px, calc(100vw - 20px));
+  min-height: 132px;
+  border-radius: 0 0 26px 26px;
+  background: #050605;
+  color: #e7e2d0;
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  line-height: 1.3;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translate(-50%, -110%) scaleX(0.5);
+  transition: transform 0.55s cubic-bezier(0.3, 1.3, 0.5, 1), visibility 0s 0.55s;
+}
+.card[data-on="true"] {
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+.card > div:first-child {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-right: 1px solid rgb(255 255 255 / 0.08);
+}
+.card small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #8ba579;
+}
+.card b {
+  font-size: 40px;
+  line-height: 1.15;
+}
+.card > div:nth-child(2) {
+  display: grid;
+  align-content: center;
+  gap: 13px;
+  padding: 16px 20px 18px 18px;
+  font-size: 14px;
+  color: #a9ac97;
+}
+.pills {
+  display: flex;
+  gap: 7px;
+}
+.pills span {
+  padding: 8px 12px;
+  border-radius: 99px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.08);
+  color: #ebebeb;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.pills [data-main] {
+  margin-left: auto;
+  background: #8ba579;
+  border-color: transparent;
+  color: #0f160c;
+}
+.card svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.card path {
+  fill: none;
+  stroke: #7bd88f;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- the break -------------------------------------------------------------- */
+
+.rest {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: 90px var(--gutter);
+  text-align: center;
+  background: radial-gradient(76% 50% at 50% 50%, #2c3722 0%, #1b2216 46%, #000 100%);
+}
+.restTime {
+  position: absolute;
+  top: calc(var(--bar) + 26px);
+  color: #a9ac97;
+  letter-spacing: 0.08em;
+}
+.restMid {
+  display: grid;
+  justify-items: center;
+}
+.restMid h3 {
+  font-family: var(--serif), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(56px, 8vw, 140px);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+.restMid p {
+  margin-top: 22px;
+  color: #b9bca7;
+}
+.restMid i {
+  width: min(320px, 70vw);
+  height: 1px;
+  margin-top: 38px;
+  background: linear-gradient(90deg, transparent, #6b7360, transparent);
+}
+.restLeft {
+  margin-top: 26px;
+  font-family: var(--serif), Georgia, serif;
+  font-size: clamp(88px, 15vw, 260px);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: #dfe4c8;
+  font-variant-numeric: tabular-nums;
+}
+.restFoot {
+  position: absolute;
+  bottom: 34px;
+  font-size: 13px;
+  color: #a9ac97;
+}
+
+/* ---- settings and install ----------------------------------------------------- */
+
+.settings,
+.install {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  gap: 24px clamp(20px, 4vw, 70px);
+  padding: clamp(72px, 14vh, 170px) var(--gutter);
+}
+.install {
+  border-top: 1px solid var(--line);
+}
+.settings dl {
+  margin-top: -0.4em;
+}
+.settings dl > div {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  align-items: baseline;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.settings dl > div:first-child {
+  padding-top: 0;
+}
+.settings dt {
+  color: var(--grey);
+}
+.settings dd {
+  display: grid;
+  grid-template-columns: minmax(5em, 0.8fr) 1fr;
+  gap: 4px clamp(16px, 3vw, 50px);
+  align-items: baseline;
+}
+.settings strong {
+  font-family: var(--serif), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(34px, 4vw, 70px);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+
+.big {
+  margin-top: -0.18em;
+  font-family: var(--serif), Georgia, serif;
+  font-size: clamp(42px, 6vw, 108px);
+  line-height: 0.96;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.command {
+  display: flex;
+  max-width: 60em;
+  margin-top: clamp(28px, 5vh, 56px);
+  border: 1px solid #3a3a37;
+}
+.command code {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  font: inherit;
+  font-size: 15px;
+}
+.command code span {
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--green);
+}
+.command code:focus-visible {
+  outline-offset: -2px;
+}
+.command button {
+  flex: none;
+  min-width: 7em;
+  padding-inline: 18px;
+  background: var(--green);
+  color: #000;
+  font-weight: 500;
+}
+.command button:hover {
+  background: #9af08f;
+}
+.install details {
+  margin-top: 18px;
+}
+.install summary {
+  display: inline-block;
+  padding-block: 8px;
+  color: #bdbdb4;
+  list-style: none;
+  text-decoration: underline;
+  text-decoration-color: #55554f;
+  text-underline-offset: 0.4em;
+}
+.install summary:hover {
+  color: var(--bone);
+}
+.install summary::-webkit-details-marker {
+  display: none;
+}
+.install ol {
+  display: grid;
+  gap: 0.7em;
+  max-width: 44em;
+  padding: 0.8em 0 0 2em;
+  list-style: decimal;
+  color: #bdbdb4;
+}
+.install kbd {
+  padding: 1px 6px;
+  border: 1px solid #3a3a37;
+  font: inherit;
+  font-size: 0.88em;
+  color: var(--bone);
+}
+.zip,
+.needs {
+  max-width: 44em;
+  margin-top: 2.2em;
+  color: #bdbdb4;
+  text-wrap: pretty;
+}
+.needs {
+  margin-top: 1.2em;
+}
+.zip a,
+.needs a {
+  color: var(--bone);
+  text-decoration: underline;
+  text-decoration-color: var(--green);
+  text-underline-offset: 0.35em;
+}
+
+/* ---- the last word ---------------------------------------------------------- */
+
+.end {
+  position: relative;
+  padding: clamp(60px, 14vh, 160px) var(--gutter) 74svh;
+}
+.endText {
+  position: relative;
+  z-index: 1;
+  font-family: var(--serif), Georgia, serif;
+  font-size: clamp(54px, 10.4vw, 200px);
+  line-height: 0.88;
+  letter-spacing: -0.03em;
+}
+.endText span {
+  display: block;
+  color: #85857e;
+}
+.endNote {
+  position: relative;
+  z-index: 1;
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--grey);
+}
+.fieldEnd {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 76svh;
+  touch-action: pan-y;
+}
+
+/* ---- small screens ----------------------------------------------------------- */
+
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding-top: calc(var(--bar) + 34px);
+    padding-bottom: 38svh;
+  }
+  .title {
+    font-size: min(41vw, 25svh);
+  }
+  .pitch {
+    padding-top: 22px;
+  }
+  .field {
+    height: 42svh;
+  }
+  .hub span {
+    display: none;
+  }
+  .log li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 52px 0;
+  }
+  .log h3 {
+    font-size: clamp(50px, 15vw, 110px);
+  }
+  .pill {
+    grid-column: 1;
+    margin-top: 6px;
+  }
+  .settings,
+  .install {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings dl {
+    margin-top: 0;
+  }
+  .settings dl > div {
+    grid-template-columns: 5.6em minmax(0, 1fr);
+  }
+  .settings dd {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .command {
+    display: block;
+  }
+  .command code {
+    display: block;
+  }
+  .command button {
+    width: 100%;
+    min-height: 50px;
+  }
+  .end {
+    padding-bottom: 60svh;
+  }
+  .fieldEnd {
+    height: 62svh;
+  }
+  .card {
+    grid-template-columns: 112px 1fr;
+  }
+  .card b {
+    font-size: 34px;
+  }
+  .card > div:nth-child(2) {
+    padding-inline: 14px;
+  }
+  .pills span {
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .item > span {
+    transition: none;
+    animation: none;
+  }
+}

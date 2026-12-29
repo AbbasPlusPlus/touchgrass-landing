@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BreakFace, CursorPill, NotchCard, clock } from "./AppPieces";
 import s from "./one.module.css";
 import p from "./pieces.module.css";
@@ -21,15 +21,15 @@ export function TryBreak() {
   const pill = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
 
-  const go = (next: Stage, seconds = 0) => {
+  const go = useCallback((next: Stage, seconds = 0) => {
     setStage(next);
     setLeft(seconds);
-  };
-  const startBreak = () => {
+  }, []);
+  const startBreak = useCallback(() => {
     const now = new Date();
     setTime(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
     go("break", BREAK);
-  };
+  }, [go]);
 
   // One tick a second moves the whole sequence along.
   useEffect(() => {
@@ -48,7 +48,7 @@ export function TryBreak() {
       else go("idle");
     }, 1000);
     return () => window.clearTimeout(id);
-  }, [stage, left]);
+  }, [stage, left, go, startBreak]);
 
   useEffect(() => {
     const d = dialog.current;
