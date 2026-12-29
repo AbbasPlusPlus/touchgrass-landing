@@ -1,23 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Nunito } from "next/font/google";
+import { Geist_Mono, Instrument_Serif } from "next/font/google";
 import { deployedUrl, site } from "@/lib/site";
 import "./globals.css";
 
-// Both are variable fonts — the design leans on in-between weights (420, 440, 340),
-// so take the whole axis rather than a handful of static cuts.
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  axes: ["opsz"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-fraunces",
-});
-
-const nunito = Nunito({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-nunito",
-});
+const serif = Instrument_Serif({ weight: "400", subsets: ["latin"], variable: "--serif" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--mono" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(deployedUrl),
@@ -41,13 +28,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#20241d",
-  colorScheme: "dark",
+  themeColor: "#8fcdf0",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${nunito.variable}`}>
+    <html lang="en" className={`${serif.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );
