@@ -1,0 +1,23 @@
+"use client";
+
+import { facts } from "@/lib/shared/facts";
+import { useCopy } from "@/lib/shared/useCopy";
+import s from "./two.module.css";
+
+export function CopyCommand() {
+  const { state, copy } = useCopy(facts.curl);
+  return (
+    <div className={s.command}>
+      <code tabIndex={0} role="region" aria-label="Install command">
+        {facts.curl}
+      </code>
+      <button type="button" onClick={copy}>
+        {state === "copied" ? "Copied" : state === "failed" ? "Couldn’t copy" : "Copy the line"}
+      </button>
+      <span className="sr-only" role="status">
+        {state === "copied" && "Command copied"}
+        {state === "failed" && "Could not copy. Select the command and copy it by hand."}
+      </span>
+    </div>
+  );
+}
