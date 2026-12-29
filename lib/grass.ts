@@ -1,559 +1,352 @@
-/* TouchGrass — procedural canvas meadow.
-   Blades grow in, sway on a gusting wind,
-   part around the cursor like you're walking through them, and sprout where you click.
+/**
+ * The field: tall blades seen from down among them, with the sun behind. They
+ * part like a curtain around the pointer or a thumb, swing back, and lean when the wind comes
+ * through. A few daisies stand on the same stalks.
+ */
+import { runWhileVisible } from "@/lib/loop";
+import { keepPace } from "@/lib/pace";
 
-   Everything is disposable (React can unmount it),
-   all layers share one rAF ticker instead of four, and the loop parks itself when the
-   tab is hidden or the user asks for reduced motion. */
+const SEGMENTS = 9;
+const VERTS = SEGMENTS * 2 + 1;
+const MAX = 5600;
+/** The first few stalks in the buffer carry a flower. */
+const DAISIES = 30;
+/** Springs, side by side across the screen. */
+const COLS = 72;
+const SPREAD = 1.12;
 
-const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+const CAM = { focal: 1.15, height: 0.5, horizon: -0.46 };
+const Z0 = 1.5;
+const Z1 = 9;
 
-export type LayerSpec = {
-  n: number;
-  h: [number, number];
-  w: [number, number];
-  colors: string[];
-  y: number;
-  flex: number;
-  alpha: number;
-};
+/** How every stalk stands, sways and is pushed. Shared by the blades and the flowers. */
+const STAND = `
+layout(location=0) in vec4 a; // across -1..1, depth, height, phase
+layout(location=1) in vec4 b; // facing, tone, lean, droop
+uniform float T, uAspect, uPx, uRise;
+uniform vec3 uCam;
+uniform float uPush[${COLS}];
+vec3 root, mid, tip; float push, gust;
+void stand(){
+  float z = a.y, h = a.z*uRise;
+  root = vec3(a.x*uAspect*z/(2.*uCam.x), 0., z);
+  float c = clamp(a.x/${SPREAD.toFixed(2)}*.5+.5, 0., 1.)*${(COLS - 1).toFixed(1)};
+  int i = int(min(floor(c), ${(COLS - 2).toFixed(1)}));
+  push = mix(uPush[i], uPush[i+1], c-float(i));
+  // Wind: slow breathing, with broad gusts travelling through from the left.
+  float wave = sin(root.x*.9 - T*1.15 + z*.35)*.5 + sin(root.x*.37 - T*.61 + 1.7)*.5;
+  gust = smoothstep(-.1, 1., wave);
+  float ox = b.z + .05 + gust*.24 + sin(T*(1.1+b.y*.9)+a.w)*(.03+gust*.035);
+  ox = ox*(1.-min(1., abs(push))*.7) + push;
+  ox = clamp(ox, -1.25, 1.25);
+  mid = vec3(ox*.24, .66 - abs(push)*.10, 0.)*h;
+  tip = vec3(ox + sign(ox+.001)*b.w*.35, 1. - b.w*.42 - ox*ox*.34, sin(a.w)*.16)*h;
+}
+vec4 place(vec3 p){
+  return vec4(2.*uCam.x/uAspect*p.x, 2.*uCam.x*(p.y-uCam.y)+uCam.z*p.z, 0., p.z);
+}`;
 
-type SeedHead = { chance: number; color: string };
+const BLADE_VS = `#version 300 es
+precision highp float;
+${STAND}
+out vec3 vCol; out vec3 vRim; out float vSide;
+void main(){
+  stand();
+  int id = gl_VertexID;
+  float t = float(id/2) / float(${SEGMENTS});
+  float side = id == ${VERTS - 1} ? 0. : float(id%2)*2.-1.;
+  float z = a.y;
+  bool stalk = gl_InstanceID < ${DAISIES};
 
-type LawnOptions = {
-  layers: LayerSpec[];
-  seedHead?: SeedHead;
-  dprCap?: number;
-  reach?: number;
-  density?: number;
-  scale?: number;
-  /** Px the canvas overhangs the viewport on the sides and bottom. Blades are
-      still anchored to the un-bled height, so the composition doesn't move. */
-  bleed?: number;
-};
+  vec3 p = 2.*(1.-t)*t*mid + t*t*tip;
+  vec3 tg = normalize(2.*(1.-t)*mid + 2.*t*(tip-mid) + vec3(0.,1e-4,0.));
+  vec3 across = normalize(vec3(cos(b.x), 0., sin(b.x)));
+  float w = a.z*.0165*(.7+b.y*.6)*(1.-t*t*.97)*smoothstep(-.35,.25,t);
+  if (stalk) w = .006;
+  w = max(w, .55*uPx*z/uCam.x*(1.-t*.6));
+  p += root + across*side*w/max(abs(across.x), .4);
+  gl_Position = place(p);
+  gl_Position.z = (z/${(Z1 * 1.3).toFixed(1)}*2.-1.)*gl_Position.w;
 
-type Blade = {
-  layer: number;
-  x: number;
-  base: number;
-  h: number;
-  w: number;
-  lean: number;
-  curl: number;
-  flex: number;
-  phase: number;
-  speed: number;
-  color: string;
-  alpha: number;
-  seed: boolean;
-  push: number;
-  delay: number;
-  grow: number;
-  bornAt?: number;
-};
+  // Sun high on the right and behind the field, so the leaves glow more than they shine.
+  vec3 N = normalize(normalize(cross(tg, across)) + vec3(side*.55, 0., 0.));
+  vec3 L = normalize(vec3(.55, .62, .56));
+  float facing = abs(dot(N, L));
+  float shine = pow(max(0., 1. - abs(dot(tg, normalize(L + vec3(0.,.1,-1.))))), 9.);
 
-// ---------------------------------------------------------------------------
-// Shared ticker — one rAF for every canvas on the page, parked when hidden.
-// ---------------------------------------------------------------------------
+  vec3 deep = vec3(.07,.30,.055);
+  vec3 leaf = mix(vec3(.14,.50,.08), vec3(.34,.65,.08), b.y);
+  vec3 lit  = mix(vec3(.44,.75,.12), vec3(.76,.90,.24), fract(b.y*7.3));
+  vec3 c = mix(deep, leaf, smoothstep(.02, .55, t));
+  c = mix(c, lit, smoothstep(.3, 1., t)*(.36 + facing*.5 + gust*.24));
+  c += vec3(.42,.46,.16)*shine*t*.55;
+  // Bent stalks turn their pale side up; the gap they leave shows the shade below.
+  float bent = min(1., abs(push));
+  c *= mix(1., .62 + t*.52, bent);
+  // Cloud shadow drifting over, then the distance going soft and pale.
+  float cloud = smoothstep(-.7, .5, sin(root.x*.33 - T*.16 + z*.25) + sin(root.x*.13 + T*.07)*.6);
+  c *= mix(vec3(.70,.80,.84), vec3(1.06,1.04,.98), cloud);
+  float far = smoothstep(2.6, ${Z1.toFixed(1)}, z);
+  c = mix(c, vec3(.55,.78,.38), far*.62);
+  vCol = c; vRim = vec3(.30,.34,.10)*(.25+facing)*t*(1.-far); vSide = side;
+}`;
 
-type Tickable = (t: number) => void;
-const tickers = new Set<Tickable>();
-let rafId = 0;
-let clock = 0;
+const BLADE_FS = `#version 300 es
+precision mediump float;
+in vec3 vCol; in vec3 vRim; in float vSide;
+out vec4 o;
+void main(){
+  o = vec4(vCol*(1. - .13*step(0., vSide)) + vRim*smoothstep(.45, 1., abs(vSide)), 1.);
+}`;
 
-function pump(now: number) {
-  rafId = requestAnimationFrame(pump);
-  clock = now / 1000;
-  for (const tick of tickers) tick(clock);
+const DAISY_VS = `#version 300 es
+precision highp float;
+${STAND}
+out vec2 vP; out float vTurn;
+void main(){
+  stand();
+  vec2 c = vec2(gl_VertexID%2, gl_VertexID/2)*2.-1.;
+  vec3 p = root + tip;
+  float r = .058 + b.y*.02;
+  p.xy += (c*vec2(1., .8))*r*uRise;
+  gl_Position = place(p);
+  gl_Position.z = ((a.y-.5)/${(Z1 * 1.3).toFixed(1)}*2.-1.)*gl_Position.w;
+  vP = c; vTurn = a.w;
+}`;
+
+const DAISY_FS = `#version 300 es
+precision mediump float;
+in vec2 vP; in float vTurn; out vec4 o;
+void main(){
+  float r = length(vP), an = atan(vP.y, vP.x) + vTurn;
+  float petal = .72 + .27*abs(cos(an*6.5));
+  if (r > petal) discard;
+  vec3 c = mix(vec3(.80,.86,.86), vec3(1.), smoothstep(.25,.8,r));
+  c *= 1. - .10*smoothstep(.2, -.8, vP.y);
+  vec3 eye = mix(vec3(1.,.80,.12), vec3(.90,.58,.05), smoothstep(.1,-.28,vP.y));
+  o = vec4(mix(eye, c, smoothstep(.27,.33,r)), 1.);
+}`;
+
+const UNIFORMS = ["T", "uAspect", "uPx", "uRise", "uCam", "uPush"] as const;
+type Prog = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
+
+function program(gl: WebGL2RenderingContext, vs: string, fs: string): Prog {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+    throw new Error(gl.getProgramInfoLog(p) ?? "shader failed");
+  }
+  return { p, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(p, n)])) };
 }
 
-function subscribe(tick: Tickable) {
-  tickers.add(tick);
-  if (!rafId) rafId = requestAnimationFrame(pump);
-  return () => {
-    tickers.delete(tick);
-    if (!tickers.size && rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-  };
-}
+export function createTallGrass(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "low-power" });
+  if (!gl) return paintStill(canvas);
 
-if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    } else if (!document.hidden && !rafId && tickers.size) {
-      rafId = requestAnimationFrame(pump);
-    }
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Pointer — tracked once, shared by every lawn. All lawns are viewport-fixed,
-// so client coordinates are canvas coordinates.
-// ---------------------------------------------------------------------------
-
-const pointer = { x: -9999, y: -9999, active: false };
-
-function trackPointer() {
-  const move = (e: MouseEvent | TouchEvent) => {
-    const p = "touches" in e ? e.touches[0] : e;
-    if (!p) return;
-    pointer.x = p.clientX;
-    pointer.y = p.clientY;
-    pointer.active = true;
-  };
-  const leave = () => {
-    pointer.active = false;
-  };
-  window.addEventListener("mousemove", move, { passive: true });
-  window.addEventListener("touchmove", move, { passive: true });
-  document.addEventListener("mouseleave", leave);
-  return () => {
-    window.removeEventListener("mousemove", move);
-    window.removeEventListener("touchmove", move);
-    document.removeEventListener("mouseleave", leave);
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Lawn
-// ---------------------------------------------------------------------------
-
-class Lawn {
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
-  private layers: LayerSpec[];
-  private seedHead: SeedHead;
-  private dprCap: number;
-  private reach: number;
-  private density: number;
-  private scale: number;
-  private bleed: number;
-  private reduced: boolean;
-
-  private blades: Blade[] = [];
-  private capacity = 0;
-  private w = 0;
-  private h = 0;
-  private t = 0;
-  private born = 0;
-  private disposers: Array<() => void> = [];
-
-  constructor(canvas: HTMLCanvasElement, opts: LawnOptions) {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("2d context unavailable");
-
-    this.canvas = canvas;
-    this.ctx = ctx;
-    this.layers = opts.layers;
-    this.seedHead = opts.seedHead ?? { chance: 0, color: "#fff" };
-    this.dprCap = opts.dprCap ?? 2;
-    this.reach = opts.reach ?? 130;
-    this.density = opts.density ?? 1;
-    this.scale = opts.scale ?? 1;
-    this.bleed = opts.bleed ?? 0;
-    this.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.born = performance.now();
-
-    this.resize();
-
-    const onResize = () => this.resize();
-    window.addEventListener("resize", onResize, { passive: true });
-    this.disposers.push(() => window.removeEventListener("resize", onResize));
-
-    if (this.reduced) {
-      this.draw();
-    } else {
-      this.disposers.push(subscribe((t) => this.frame(t)));
-    }
-  }
-
-  destroy() {
-    for (const dispose of this.disposers) dispose();
-    this.disposers = [];
-    this.blades = [];
-  }
-
-  private resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.dprCap);
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
-    if (!w || !h) return;
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.w = w;
-    this.h = h;
-    this.seed();
-    if (this.reduced) this.draw();
-  }
-
-  private seed() {
-    this.blades = [];
-    const widthFactor = clamp(this.w / 1440, 0.55, 1.6) * this.density;
-    this.layers.forEach((L, li) => {
-      const n = Math.round(L.n * widthFactor);
-      for (let i = 0; i < n; i++) {
-        this.blades.push(this.makeBlade(L, li, Math.random(), (i / n) * 0.55 + rnd(0, 0.25)));
-      }
-    });
-    this.blades.sort((a, b) => a.layer - b.layer);
-    this.capacity = this.blades.length * 1.5 + 40;
-  }
-
-  private makeBlade(L: LayerSpec, li: number, xNorm: number, delay: number): Blade {
-    const hs = this.scale;
-    return {
-      layer: li,
-      x: xNorm * this.w,
-      base: (this.h - this.bleed) * L.y,
-      h: rnd(L.h[0], L.h[1]) * hs,
-      w: rnd(L.w[0], L.w[1]) * hs,
-      lean: rnd(-0.42, 0.42),
-      curl: rnd(0.25, 0.62),
-      flex: L.flex * rnd(0.75, 1.3),
-      phase: rnd(0, Math.PI * 2),
-      speed: rnd(0.5, 1.15),
-      color: L.colors[(Math.random() * L.colors.length) | 0],
-      alpha: L.alpha,
-      seed: Math.random() < this.seedHead.chance,
-      push: 0,
-      delay,
-      grow: 0,
-    };
-  }
-
-  /** Sprout a small clump at a viewport x. Ignored once the lawn is at capacity. */
-  plant(clientX: number) {
-    if (this.reduced) return;
-    if (this.blades.length > this.capacity) return;
-    const li = Math.max(0, this.layers.length - 2);
-    const L = this.layers[li];
-    const x = clientX / this.w;
-    for (let i = 0; i < 3; i++) {
-      const b = this.makeBlade(L, li, clamp(x + rnd(-0.012, 0.012), 0, 1), 0);
-      b.bornAt = this.t;
-      this.blades.push(b);
-    }
-  }
-
-  private wind(t: number) {
-    return (
-      Math.sin(t * 0.55) * 0.55 +
-      Math.sin(t * 0.23 + 1.3) * 0.35 +
-      Math.max(0, Math.sin(t * 0.11 - 0.6)) ** 3 * 0.9 // gusts
-    );
-  }
-
-  private frame(t: number) {
-    this.t = t;
-    this.draw();
-  }
-
-  private draw() {
-    const ctx = this.ctx;
-    const t = this.t;
-    ctx.clearRect(0, 0, this.w, this.h);
-    const gust = this.reduced ? 0.25 : this.wind(t);
-    const elapsed = (performance.now() - this.born) / 1000;
-
-    for (const b of this.blades) {
-      // grow-in
-      const local = b.bornAt !== undefined ? (t - b.bornAt) / 0.9 : (elapsed - b.delay) / 1.15;
-      b.grow = this.reduced ? 1 : ease(clamp(local, 0, 1));
-      if (b.grow <= 0.001) continue;
-
-      // cursor parting
-      if (pointer.active && !this.reduced) {
-        const dx = b.x - pointer.x;
-        const dy = b.base - b.h * 0.5 - pointer.y;
-        const d = Math.hypot(dx, dy * 0.55);
-        const R = this.reach;
-        const target = d < R ? (1 - d / R) * Math.sign(dx || 1) * 1.5 : 0;
-        b.push += (target - b.push) * 0.14;
-      } else {
-        b.push += (0 - b.push) * 0.08;
-      }
-
-      const sway = this.reduced ? 0 : Math.sin(t * b.speed + b.phase) * 0.28;
-      const bend = (gust * b.flex + sway) * 0.55 + b.push * b.flex;
-
-      const h = b.h * b.grow;
-      const w = b.w * (0.7 + 0.3 * b.grow);
-      const tipX = b.x + (b.lean + bend) * h * 0.62;
-      const tipY = b.base - h;
-      const cx = b.x + (b.lean + bend) * h * b.curl * 0.5;
-      const cy = b.base - h * 0.55;
-
-      ctx.globalAlpha = b.alpha;
-      ctx.fillStyle = b.color;
-      ctx.beginPath();
-      ctx.moveTo(b.x - w * 0.5, b.base + 4);
-      ctx.quadraticCurveTo(cx - w * 0.22, cy, tipX, tipY);
-      ctx.quadraticCurveTo(cx + w * 0.22, cy, b.x + w * 0.5, b.base + 4);
-      ctx.closePath();
-      ctx.fill();
-
-      if (b.seed && b.grow > 0.85) {
-        ctx.fillStyle = this.seedHead.color;
-        ctx.globalAlpha = (b.alpha * (b.grow - 0.85)) / 0.15;
-        ctx.beginPath();
-        ctx.ellipse(tipX, tipY, w * 0.42, w * 1.1, (b.lean + bend) * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Field — three stacked lawns with real depth of field. The outer two get a CSS
-// blur so the middle band reads as the focal plane, the way a long lens sees a field.
-// ---------------------------------------------------------------------------
-
-type BandConfig = {
-  blur: number;
-  /** Overhang, so the blur's edge falloff lands outside the viewport. */
-  bleed: number;
-  alpha: number;
-  dpr: number;
-  scale: number;
-  fade: number;
-  layers: LayerSpec[];
-  seedHead?: SeedHead;
-};
-
-const DUSK: Record<"far" | "mid" | "near", BandConfig> = {
-  far: {
-    blur: 12,
-    bleed: 40,
-    alpha: 0.5,
-    dpr: 1,
-    scale: 0.85,
-    fade: 0.55,
-    layers: [
-      { n: 260, h: [140, 250], w: [3.4, 5.6], colors: ["#7a8f6a", "#6b8060", "#879a74"], y: 1.02, flex: 0.4, alpha: 1 },
-      { n: 210, h: [190, 330], w: [3.8, 6.4], colors: ["#586e50", "#4e6349"], y: 1.07, flex: 0.55, alpha: 1 },
-    ],
-    seedHead: { chance: 0.07, color: "#d8bd7c" },
-  },
-  mid: {
-    blur: 0,
-    bleed: 0,
-    alpha: 1,
-    dpr: 2,
-    scale: 1,
-    fade: 0.72,
-    layers: [
-      { n: 200, h: [210, 350], w: [4.0, 6.8], colors: ["#3b543c", "#334a35"], y: 1.06, flex: 0.75, alpha: 1 },
-      { n: 150, h: [270, 450], w: [4.6, 8.0], colors: ["#27392a", "#1f3124"], y: 1.11, flex: 0.9, alpha: 1 },
-      { n: 90, h: [330, 540], w: [5.4, 9.4], colors: ["#16241a", "#111d15"], y: 1.16, flex: 1.05, alpha: 1 },
-    ],
-    seedHead: { chance: 0.09, color: "#c9a95e" },
-  },
-  near: {
-    blur: 19,
-    bleed: 60,
-    alpha: 0.96,
-    dpr: 1,
-    scale: 1.25,
-    fade: 0,
-    layers: [
-      { n: 30, h: [260, 480], w: [16, 30], colors: ["#0d1710", "#0a130d", "#101c13"], y: 1.24, flex: 1.3, alpha: 1 },
-    ],
-  },
-};
-
-function bandStyle(cfg: BandConfig, z: number, interactive: boolean) {
-  const b = cfg.bleed;
-  // A blurred canvas fades out at its own bitmap edge, which would show as a
-  // pale seam along the bottom of the screen. Hang the canvas past the viewport
-  // and let the container's overflow clip the falloff away.
-  const style: Partial<CSSStyleDeclaration> = {
-    position: "absolute",
-    top: "0",
-    left: `${-b}px`,
-    width: b ? `calc(100% + ${b * 2}px)` : "100%",
-    height: b ? `calc(100% + ${b}px)` : "100%",
-    display: "block",
-    zIndex: String(z),
-    opacity: String(cfg.alpha),
-  };
-  if (cfg.blur) style.filter = `blur(${cfg.blur}px)`;
-  if (!interactive) style.pointerEvents = "none";
-  if (cfg.fade) {
-    // Stops are measured against the visible height, so the bleed doesn't drag
-    // the fade down with it. The last stop extends over the overhang.
-    const visible = b ? `(100% - ${b}px)` : "100%";
-    const start = (1 - cfg.fade).toFixed(3);
-    const solid = (1 - cfg.fade * 0.45).toFixed(3);
-    const mask =
-      `linear-gradient(180deg,transparent 0px,` +
-      `rgba(0,0,0,.35) calc(${visible} * ${start}),` +
-      `#000 calc(${visible} * ${solid}))`;
-    style.maskImage = mask;
-    style.webkitMaskImage = mask;
-  }
-  return style;
-}
-
-export type FieldOptions = {
-  /** Holds the far + mid bands, behind the page content. */
-  container: HTMLElement;
-  /** Holds the near band, in front of the page content. Falls back to `container`. */
-  nearContainer?: HTMLElement | null;
-  density?: number;
-  reach?: number;
-};
-
-/** Builds the dusk field. Returns a disposer that removes every canvas and listener. */
-export function createField({ container, nearContainer, density = 1, reach = 190 }: FieldOptions) {
-  const bands: Array<keyof typeof DUSK> = ["far", "mid", "near"];
-  const lawns: Lawn[] = [];
-  const canvases: HTMLCanvasElement[] = [];
-
-  bands.forEach((key, i) => {
-    const cfg = DUSK[key];
-    const host = key === "near" ? nearContainer ?? container : container;
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-hidden", "true");
-    canvas.className = `tg-band tg-band-${key}`;
-    Object.assign(canvas.style, bandStyle(cfg, i, false));
-    host.appendChild(canvas);
-    canvases.push(canvas);
-
-    try {
-      lawns.push(
-        new Lawn(canvas, {
-          layers: cfg.layers.map((L) => ({ ...L, n: Math.round(L.n * density) })),
-          seedHead: cfg.seedHead,
-          scale: cfg.scale,
-          dprCap: cfg.dpr,
-          bleed: cfg.bleed,
-          reach,
-        }),
-      );
-    } catch {
-      canvas.remove();
-    }
-  });
-
-  const untrack = trackPointer();
-
-  // Click anywhere that isn't interactive chrome to plant a clump.
-  const onClick = (e: MouseEvent) => {
-    const target = e.target as HTMLElement | null;
-    if (target?.closest("a,button,input,textarea,select,[role='button']")) return;
-    for (const lawn of lawns) lawn.plant(e.clientX);
-  };
-  window.addEventListener("click", onClick);
-
-  return () => {
-    window.removeEventListener("click", onClick);
-    untrack();
-    for (const lawn of lawns) lawn.destroy();
-    for (const canvas of canvases) canvas.remove();
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Motes — drifting fireflies.
-// ---------------------------------------------------------------------------
-
-export type MotesOptions = {
-  count?: number;
-  color?: string;
-  glow?: boolean;
-  /** Fraction of the canvas height to start seeding from (0 = top). */
-  yFrom?: number;
-};
-
-type Mote = { x: number; y: number; r: number; vx: number; vy: number; ph: number; sp: number; a: number };
-
-export function createMotes(canvas: HTMLCanvasElement, opts: MotesOptions = {}) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return () => {};
-
-  const color = opts.color ?? "rgba(255,250,220,.9)";
-  const count = opts.count ?? 40;
-  const glow = opts.glow ?? false;
-  const yFrom = opts.yFrom ?? 0;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
+  let blades!: Prog;
+  let daisies!: Prog;
   let w = 0;
   let h = 0;
-  let motes: Mote[] = [];
+  let total = 0;
+  let count = 0;
+  let dprCap = 2;
+  let rise = 0.72;
+  const hand = { on: false, x: 0, y: 0, v: 0, last: 0 };
+  const push = new Float32Array(COLS);
+  const speed = new Float32Array(COLS);
 
-  function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const setup = () => {
+    blades = program(gl, BLADE_VS, BLADE_FS);
+    daisies = program(gl, DAISY_VS, DAISY_FS);
+    const buf = new Float32Array(MAX * 8);
+    for (let i = 0; i < MAX; i++) {
+      const flower = i < DAISIES;
+      const z = flower ? 2 + Math.pow(Math.random(), 1.4) * 4.6 : Z0 * Math.pow(Z1 / Z0, Math.random());
+      const tall = flower
+        ? 0.92 + Math.random() * 0.42
+        : 0.68 + Math.random() * 0.54 + (Math.random() < 0.12 ? 0.34 : 0);
+      // Flowers come in loose patches, never evenly.
+      const patch = ((i % 6) / 6) * 2 - 0.85;
+      buf.set(
+        [
+          flower ? patch + (Math.random() - 0.5) * 0.42 : (Math.random() * 2 - 1) * SPREAD,
+          z,
+          Math.min(tall, 0.4 + 0.58 * z), // the nearest ones must still fit the picture
+          Math.random() * 6.283,
+          (Math.random() - 0.5) * 2.5,
+          Math.random(),
+          (Math.random() - 0.5) * (flower ? 0.24 : 0.6),
+          flower ? 0 : Math.pow(Math.random(), 2) * 0.95,
+        ],
+        i * 8,
+      );
+    }
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+    for (const loc of [0, 1]) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 32, loc * 16);
+      gl.vertexAttribDivisor(loc, 1);
+    }
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0, 0, 0, 0);
+  };
+
+  const resize = () => {
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     if (!w || !h) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
-    ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    motes = Array.from({ length: count }, () => ({
-      x: rnd(0, w),
-      y: rnd(h * yFrom, h),
-      r: rnd(0.9, 3.2),
-      vx: rnd(-0.16, 0.34),
-      vy: rnd(-0.16, 0.05),
-      ph: rnd(0, 6.28),
-      sp: rnd(0.3, 1.1),
-      a: rnd(0.25, 0.85),
-    }));
-  }
+    total = Math.round(Math.min(MAX, Math.max(1300, (w / h) * 1500)));
+    count = Math.min(count || total, total);
+  };
 
-  function paint(t: number) {
-    ctx!.clearRect(0, 0, w, h);
-    for (const m of motes) {
-      if (!reduced) {
-        m.x += m.vx + Math.sin(t * m.sp + m.ph) * 0.28;
-        m.y += m.vy + Math.cos(t * m.sp * 0.7 + m.ph) * 0.16;
-        if (m.x > w + 12) m.x = -12;
-        if (m.x < -12) m.x = w + 12;
-        if (m.y < -12) m.y = h + 12;
-        if (m.y > h + 12) m.y = -12;
-      }
-      const pulse = glow ? 0.45 + 0.55 * Math.abs(Math.sin(t * m.sp * 1.4 + m.ph)) : 1;
-      ctx!.globalAlpha = m.a * pulse;
-      if (glow) {
-        const g = ctx!.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 6);
-        g.addColorStop(0, color);
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx!.fillStyle = g;
-        ctx!.beginPath();
-        ctx!.arc(m.x, m.y, m.r * 6, 0, 6.284);
-        ctx!.fill();
-      }
-      ctx!.fillStyle = color;
-      ctx!.beginPath();
-      ctx!.arc(m.x, m.y, m.r, 0, 6.284);
-      ctx!.fill();
+  const aim = ({ p, at }: Prog, time: number) => {
+    gl.useProgram(p);
+    gl.uniform1f(at.T, time);
+    gl.uniform1f(at.uAspect, w / h);
+    gl.uniform1f(at.uPx, 1 / h);
+    gl.uniform1f(at.uRise, rise);
+    gl.uniform3f(at.uCam, CAM.focal, CAM.height, CAM.horizon);
+    gl.uniform1fv(at.uPush, push);
+  };
+
+  const draw = (time: number) => {
+    if (!w || gl.isContextLost()) return;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    aim(blades, time);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, VERTS, count);
+    aim(daisies, time);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w / h < 1.6 ? DAISIES / 2 : DAISIES);
+  };
+
+  /** Held aside while the hand is there; loose and a little bouncy once it has gone. */
+  const springs = (dt: number) => {
+    const raw = Math.max(-1, Math.min(1, (hand.x - hand.last) / dt / 1100));
+    hand.v += (raw - hand.v) * 0.25;
+    hand.last = hand.x;
+    const radius = Math.min(230, 92 + w * 0.08);
+    // Nothing happens until the hand is down among the tips.
+    const depth = hand.on ? Math.max(0, Math.min(1, (hand.y / h - 0.12) / 0.3)) : 0;
+    for (let i = 0; i < COLS; i++) {
+      const dx = ((i / (COLS - 1)) * 2 - 1) * SPREAD * w * 0.5 + w * 0.5 - hand.x;
+      const near = Math.max(0, 1 - Math.abs(dx) / radius);
+      const f = near * near * (3 - 2 * near) * depth;
+      const goal = f * ((dx / (Math.abs(dx) + 12)) * 1.05 + hand.v * 0.7);
+      const held = f > 0.02;
+      speed[i] += ((goal - push[i]) * (held ? 130 : 42) - speed[i] * (held ? 16 : 3.1)) * dt;
+      push[i] += speed[i] * dt;
     }
-    ctx!.globalAlpha = 1;
-  }
+  };
 
-  resize();
-  const onResize = () => {
+  // If frames keep arriving late, draw less: first fewer pixels, then fewer blades.
+  const sharpness = (cap: number) => () => {
+    dprCap = cap;
     resize();
-    if (reduced) paint(0);
   };
-  window.addEventListener("resize", onResize, { passive: true });
+  const thin = () => {
+    count = Math.round(count * 0.72);
+  };
+  const onTime = keepPace([sharpness(1.5), sharpness(1.25), thin, thin]);
 
-  if (reduced) {
-    paint(0);
-    return () => window.removeEventListener("resize", onResize);
-  }
+  let clock = 5;
+  const frame = (time: number, dt: number) => {
+    springs(dt);
+    rise += (1 - rise) * (1 - Math.exp(-dt * 2));
+    clock = time + 5;
+    draw(clock);
+    return onTime();
+  };
+  const still = () => {
+    rise = 1;
+    push.fill(0);
+    draw(clock);
+  };
 
-  const unsubscribe = subscribe(paint);
+  const reach = (x: number, y: number) => {
+    const r = canvas.getBoundingClientRect();
+    if (!hand.on) hand.last = x - r.left;
+    hand.x = x - r.left;
+    hand.y = y - r.top;
+    hand.on = hand.y > 0 && hand.y < r.height;
+  };
+  const onMouse = (e: MouseEvent) => reach(e.clientX, e.clientY);
+  const onTouch = (e: TouchEvent) => e.touches[0] && reach(e.touches[0].clientX, e.touches[0].clientY);
+  const letGo = () => {
+    hand.on = false;
+  };
+  window.addEventListener("mousemove", onMouse, { passive: true });
+  window.addEventListener("touchstart", onTouch, { passive: true });
+  window.addEventListener("touchmove", onTouch, { passive: true });
+  window.addEventListener("touchend", letGo, { passive: true });
+  window.addEventListener("touchcancel", letGo, { passive: true });
+  document.addEventListener("mouseleave", letGo);
+
+  setup();
+  resize();
+  const ro = new ResizeObserver(() => {
+    resize();
+    draw(clock);
+  });
+  ro.observe(canvas);
+  const onLost = (e: Event) => e.preventDefault();
+  const onRestored = () => {
+    setup();
+    draw(clock);
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
+  const stop = runWhileVisible(canvas, { frame, still });
+
   return () => {
-    window.removeEventListener("resize", onResize);
-    unsubscribe();
+    stop();
+    ro.disconnect();
+    window.removeEventListener("mousemove", onMouse);
+    window.removeEventListener("touchstart", onTouch);
+    window.removeEventListener("touchmove", onTouch);
+    window.removeEventListener("touchend", letGo);
+    window.removeEventListener("touchcancel", letGo);
+    document.removeEventListener("mouseleave", letGo);
+    canvas.removeEventListener("webglcontextlost", onLost);
+    canvas.removeEventListener("webglcontextrestored", onRestored);
   };
+}
+
+/** No WebGL 2: one quiet, motionless drawing of the same thing. */
+function paintStill(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return () => {};
+  const paint = () => {
+    const w = (canvas.width = canvas.clientWidth);
+    const h = (canvas.height = canvas.clientHeight);
+    const n = w * 1.6;
+    for (let i = 0; i < n; i++) {
+      const d = i / n;
+      const x = Math.random() * w;
+      const foot = h * (0.82 + d * 0.24);
+      const len = h * (0.24 + d * 0.3 + Math.random() * 0.2);
+      const lean = (Math.random() - 0.4) * len * 0.45;
+      const half = 1 + d * 3.4;
+      ctx.fillStyle = `hsl(${88 + Math.random() * 26} ${52 + d * 14}% ${56 - d * 28 + Math.random() * 12}%)`;
+      ctx.beginPath();
+      ctx.moveTo(x - half, foot);
+      ctx.quadraticCurveTo(x - half, foot - len * 0.6, x + lean, foot - len);
+      ctx.quadraticCurveTo(x + half, foot - len * 0.55, x + half, foot);
+      ctx.fill();
+    }
+  };
+  paint();
+  const ro = new ResizeObserver(paint);
+  ro.observe(canvas);
+  return () => ro.disconnect();
 }

@@ -1,0 +1,290 @@
+/* The app's own surfaces. Sizes and colours come from its source, see AppPieces.tsx. */
+
+.notch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150fr 318fr;
+  width: 100%;
+  max-width: 468px;
+  min-height: 132px;
+  border-radius: 0 0 26px 26px;
+  background: #050605;
+  color: #e7e2d0;
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  line-height: 1.3;
+  box-shadow: 0 18px 34px -10px rgb(11 61 30 / 0.4);
+}
+.notchCount {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-right: 1px solid rgb(255 255 255 / 0.08);
+}
+.notchCount span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #8ba579;
+}
+.notchCount b {
+  font-size: 40px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.notchBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 13px;
+  padding: 16px 20px 18px 18px;
+}
+.notchBody p {
+  font-size: 14px;
+  color: #a9ac97;
+}
+.notchRow {
+  display: flex;
+  gap: 7px;
+}
+.notchRow > * {
+  padding: 8px 12px;
+  border-radius: 99px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.08);
+  color: #ebebeb;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.notchRow small {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  opacity: 0.8;
+}
+.notchRow > [data-main] {
+  margin-left: auto;
+  padding-inline: 16px;
+  border-color: transparent;
+  background: #8ba579;
+  color: #0f160c;
+}
+.notchRow > button:focus-visible {
+  outline: 2px solid #fff;
+}
+.notchRow > button:hover {
+  filter: brightness(1.18);
+}
+.notchEdge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.notchEdge path {
+  fill: none;
+  stroke: #7bd88f;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 12px;
+  background: #20241d;
+  color: #e7e2d0;
+  font: 600 14px/1.3 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -4px rgb(11 61 30 / 0.45);
+}
+.arrow {
+  width: 24px;
+  margin: 0 2px 0 0;
+  fill: #000;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.arrow + .pill {
+  margin-top: 26px;
+}
+
+/* ---- the break screen --------------------------------------------------- */
+
+.breakTime {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #575c4c;
+  font-variant-numeric: tabular-nums;
+}
+.breakMid {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.breakTitle {
+  font: 400 clamp(56px, 8vw, 140px) / 0.95 var(--serif), Georgia, serif;
+  letter-spacing: -0.02em;
+  color: #3d443a;
+}
+.breakSub {
+  margin-top: 14px;
+  font-size: 1em;
+  color: #575c4c;
+}
+.breakLine {
+  width: min(320px, 60%);
+  height: 1px;
+  margin-top: 32px;
+  background: linear-gradient(90deg, transparent, #b9b196, transparent);
+}
+.breakLeft {
+  margin-top: 24px;
+  font: 400 clamp(88px, 15vw, 260px) / 0.95 var(--serif), Georgia, serif;
+  letter-spacing: -0.01em;
+  color: #47563f;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the live demo ------------------------------------------------------ */
+
+.fromNotch {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 50%;
+  width: min(468px, calc(100vw - 24px));
+  transform: translate(-50%, -115%) scaleX(0.5);
+  visibility: hidden;
+  transition: transform 0.55s cubic-bezier(0.3, 1.3, 0.5, 1), visibility 0s 0.55s;
+}
+.fromNotch[data-on="true"] {
+  transform: translate(-50%, 0);
+  visibility: visible;
+  transition-delay: 0s;
+}
+.follow {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  transform: translate(calc(50vw - 50%), 46svh);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s;
+}
+.follow[data-on="true"] {
+  opacity: 1;
+}
+.toast {
+  position: fixed;
+  z-index: 40;
+  top: 20px;
+  left: 50%;
+  padding: 11px 18px;
+  border-radius: 14px;
+  background: #faf7ec;
+  color: #3d443a;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 10px 26px -8px rgb(11 61 30 / 0.45);
+  transform: translate(-50%, -90px);
+  visibility: hidden;
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.4s;
+}
+.toast[data-on="true"] {
+  transform: translate(-50%, 0);
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.frost {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  place-items: center;
+  background: rgb(242 238 222 / 0.66);
+  -webkit-backdrop-filter: blur(30px) saturate(1.2);
+  backdrop-filter: blur(30px) saturate(1.2);
+}
+.frost[open] {
+  display: grid;
+  animation: frost-in 0.9s ease both;
+}
+.frost::backdrop {
+  background: none;
+}
+.frostFoot {
+  position: absolute;
+  inset: auto 0 clamp(28px, 6vh, 54px);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  font-size: 15px;
+  color: #575c4c;
+}
+.frostFoot button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 99px;
+  border: 1px solid #cfc7ae;
+  background: #faf7ec;
+  color: #3d443a;
+  font-weight: 600;
+}
+.frostFoot button:hover {
+  background: #fff;
+}
+.frostFoot kbd {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #ddd6c0;
+  font: inherit;
+  font-weight: 600;
+}
+@keyframes frost-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .notch {
+    grid-template-columns: 116px 1fr;
+  }
+  .notchCount b {
+    font-size: 34px;
+  }
+  .notchBody {
+    padding: 14px 14px 16px;
+  }
+  .notchRow > * {
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fromNotch,
+  .toast {
+    transition: none;
+  }
+  .frost[open] {
+    animation: none;
+  }
+}
