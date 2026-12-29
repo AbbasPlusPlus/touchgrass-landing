@@ -1,0 +1,519 @@
+/* Version 1: broad daylight. Self-contained; delete app/1 and nothing else notices. */
+
+.page {
+  --ink: #0b3d1e;
+  --ink-soft: #2c5a3c;
+  --sky: #9fd6f3;
+  --sun: #ffd638;
+  --gutter: clamp(20px, 3.4vw, 64px);
+  position: relative;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--gabarito), ui-rounded, system-ui, sans-serif;
+  font-size: clamp(18px, 0.5vw + 15px, 22px);
+  line-height: 1.45;
+}
+
+/* Colour behind the page when it is pulled past its ends. */
+:global(html):has(.page),
+:global(html):has(.page) body {
+  background: var(--sky, #9fd6f3);
+  color-scheme: light;
+}
+
+.page ::selection {
+  background: var(--sun);
+  color: var(--ink);
+}
+.page :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.skip {
+  position: absolute;
+  z-index: 20;
+  left: var(--gutter);
+  top: -80px;
+  padding: 12px 18px;
+  background: var(--ink);
+  color: #fff;
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* ---- the field --------------------------------------------------------- */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  padding: 0 var(--gutter) 41svh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(60vmax 46vmax at 84% -8%, #fffbe0 0%, rgb(255 246 196 / 0.75) 18%, transparent 62%),
+    linear-gradient(#8fcdf0 0%, #bde3f6 36%, #e6f5ee 66%);
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: clamp(14px, 2.4svh, 28px);
+}
+.brand,
+.navlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.brand {
+  font-size: 1.12em;
+}
+.navlink:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.title {
+  order: 2;
+  margin-top: auto;
+  margin-left: -0.045em;
+  font-weight: 800;
+  font-size: min(14.6vw, 34svh);
+  line-height: 0.8;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.pitch {
+  order: 1;
+  width: min(100%, 31em);
+  margin: clamp(8px, 4svh, 56px) 0 clamp(20px, 5svh, 72px) auto;
+  font-size: 1.12em;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 1.3em;
+}
+.first,
+.second {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 1em;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.18s;
+}
+.first {
+  background: var(--sun);
+  color: var(--ink);
+}
+.first:hover {
+  background: #ffe26b;
+}
+.second {
+  background: #fff;
+  color: var(--ink);
+  min-width: 11.6em;
+}
+.second:hover {
+  background: #f0faf4;
+}
+.first:active,
+.second:active {
+  transform: scale(0.97);
+}
+
+.lawn {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 48svh;
+  /* Sideways strokes belong to the grass, up and down still scrolls the page. */
+  touch-action: pan-y;
+  background: linear-gradient(transparent 24%, #57a332 26%, #1d6a1f 70%);
+}
+.lawn[data-ready],
+.lawnEnd[data-ready] {
+  background: none;
+}
+
+.touch {
+  position: absolute;
+  z-index: 2;
+  right: var(--gutter);
+  bottom: 20px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 0.86em;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* ---- sections ---------------------------------------------------------- */
+
+.h2 {
+  font-weight: 800;
+  font-size: clamp(42px, 7.2vw, 128px);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  max-width: 11em;
+}
+
+.busy {
+  padding: clamp(80px, 15vh, 190px) 0 clamp(80px, 14vh, 170px) var(--gutter);
+  overflow: hidden;
+}
+
+.moments {
+  display: grid;
+  grid-template-columns: minmax(15em, 0.42fr) 1fr;
+  gap: clamp(28px, 6vw, 110px);
+  margin-top: clamp(40px, 8vh, 96px);
+  align-items: start;
+}
+.choices {
+  display: grid;
+}
+.legend {
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-bottom: 0.4em;
+}
+.choice {
+  cursor: pointer;
+  font-size: clamp(24px, 2.3vw, 38px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+}
+.choice span {
+  display: inline-block;
+  padding: 0.24em 0.5em 0.28em;
+  margin-left: -0.5em;
+  border-radius: 12px;
+  color: #4c7259;
+  transition: background 0.18s, color 0.18s;
+}
+.choice:hover span {
+  color: var(--ink);
+}
+.choice input:checked + span {
+  background: var(--sun);
+  color: var(--ink);
+}
+.choice input:focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The menu bar, big enough to read from the other side of the room. */
+.bigbar {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  padding: 0.34em 0 0.34em 0.5em;
+  border-radius: 28px 0 0 28px;
+  background: linear-gradient(90deg, #cdeafa, #e3f5fb 60%, #f2fbf7);
+  font-size: clamp(36px, 6.6vw, 118px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.bigbar img {
+  width: 1.02em;
+  height: 1.02em;
+  transition: opacity 0.3s;
+}
+.bigbar img[data-dim="true"] {
+  opacity: 0.45;
+}
+.then {
+  max-width: 27em;
+  min-height: 6em;
+  margin: 1.3em var(--gutter) 0 0;
+  font-size: 1.15em;
+  text-wrap: pretty;
+}
+
+.arrive {
+  overflow: hidden;
+  padding: clamp(72px, 13vh, 160px) var(--gutter) clamp(80px, 14vh, 170px);
+  background: linear-gradient(#cfeafa, #e9f7f2);
+}
+.scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.1fr 0.8fr 1.35fr;
+  height: clamp(420px, 40vw, 720px);
+  margin: clamp(40px, 7vh, 88px) calc(var(--gutter) * -1) 0;
+  overflow: hidden;
+  background: linear-gradient(115deg, #59b3e6, #a5dcd4 48%, #7cc254);
+}
+.partA {
+  position: relative;
+  padding-inline: var(--gutter) 20px;
+}
+.partB {
+  position: relative;
+  display: flex;
+  align-self: center;
+  justify-content: center;
+  translate: -8% 30%;
+}
+.partC {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.steps {
+  display: grid;
+  grid-template-columns: 1.1fr 0.8fr 1.35fr;
+  margin-inline: calc(var(--gutter) * -1);
+}
+.steps li {
+  padding: 1.6em var(--gutter) 0;
+}
+.steps li:nth-child(2) {
+  padding-inline: 0;
+}
+.steps li:nth-child(3) {
+  padding-left: clamp(40px, 7vw, 130px);
+}
+.steps h3 {
+  font-size: 1.36em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.steps p {
+  max-width: 24em;
+  text-wrap: pretty;
+}
+
+.facts {
+  padding: clamp(72px, 13vh, 160px) var(--gutter);
+  background: var(--sun);
+}
+.facts dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 5vh, 64px) clamp(28px, 7vw, 130px);
+  margin-top: clamp(40px, 8vh, 96px);
+}
+.facts dt {
+  font-weight: 800;
+  font-size: 1.5em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.4em;
+}
+.facts dd {
+  max-width: 28em;
+  text-wrap: pretty;
+}
+.facts a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---- install, and the field again -------------------------------------- */
+
+.install {
+  background: linear-gradient(#a6daf5, #dff2ee 76%);
+  scroll-margin-top: 0;
+}
+.installText {
+  padding: clamp(72px, 13vh, 160px) var(--gutter) 0;
+}
+.ways {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(36px, 6vw, 110px);
+  margin-top: clamp(36px, 7vh, 80px);
+}
+.way h3 {
+  font-size: 1.36em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.7em;
+}
+.way p {
+  max-width: 30em;
+  text-wrap: pretty;
+}
+.command {
+  display: flex;
+  align-items: stretch;
+  border-radius: 16px;
+  background: #fff;
+  overflow: hidden;
+}
+.command code {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 0 20px 20px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  font: 500 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.command code:focus-visible {
+  outline-offset: -3px;
+}
+.command button {
+  flex: none;
+  min-width: 104px;
+  margin: 7px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+.command button:hover {
+  background: #14592e;
+}
+.way details {
+  margin-top: 1.1em;
+}
+.way summary {
+  display: inline-block;
+  padding-block: 6px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
+  list-style: none;
+}
+.way summary::-webkit-details-marker {
+  display: none;
+}
+.way ol {
+  display: grid;
+  gap: 0.7em;
+  max-width: 34em;
+  padding: 0.7em 0 0 1.3em;
+  list-style: decimal;
+}
+.way kbd {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.86em;
+  font-weight: 600;
+}
+.zip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 24px;
+  margin-bottom: 1em;
+  border-radius: 16px;
+  background: var(--sun);
+  font-weight: 700;
+}
+.zip:hover {
+  background: #ffe26b;
+}
+.req {
+  margin-top: 2.4em;
+  font-weight: 600;
+}
+.lawnEnd {
+  display: block;
+  width: 100%;
+  height: 58svh;
+  touch-action: pan-y;
+}
+
+/* ---- small screens ------------------------------------------------------ */
+
+@media (max-width: 860px) {
+  .hero {
+    padding-bottom: 33svh;
+  }
+  .lawn {
+    height: 40svh;
+  }
+  .title {
+    font-size: min(33vw, 15.5svh);
+    line-height: 0.86;
+  }
+  .title span {
+    display: block;
+  }
+  .pitch {
+    margin: 0;
+    padding-bottom: 28px;
+    font-size: 1em;
+  }
+  .actions {
+    margin-top: 1em;
+  }
+  .first,
+  .second {
+    flex: 1 1 auto;
+    min-height: 52px;
+    padding: 0 18px;
+  }
+  .second {
+    min-width: 0;
+  }
+  .moments,
+  .ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 150px 1fr;
+    height: 720px;
+  }
+  .partA {
+    padding-inline: 12px;
+  }
+  .partB {
+    translate: -6% 0;
+  }
+  .partC > span {
+    display: none;
+  }
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps li:nth-child(n) {
+    padding: 1.5em var(--gutter) 0;
+  }
+  .facts dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 861px) and (max-aspect-ratio: 1/1) {
+  .lawn {
+    height: 40svh;
+  }
+}
