@@ -136,9 +136,9 @@ void main(){
   float len = min(length(off), .9);
   off = len > .001 ? normalize(off)*len : off;
   vec3 p = vec3(x, land(vec2(x,z)), z) + vec3(off.x, sqrt(1.-len*len), off.y)*a.z;
-  float r = max(.062, 2.2*uPx*z/uCam.x);
+  float r = max(.066, 2.2*uPx*z/uCam.x);
   p.xy += c*vec2(1., .72)*r;
-  gl_Position = vec4(2.*uCam.x/uAspect*p.x, 2.*uCam.x*(p.y-uCam.y)+uCam.z*z, (z/${(Z1 * 1.2).toFixed(1)}*2.-1.)*z, z);
+  gl_Position = vec4(2.*uCam.x/uAspect*p.x, 2.*uCam.x*(p.y-uCam.y)+uCam.z*z, ((z-.4)/${(Z1 * 1.2).toFixed(1)}*2.-1.)*z, z); // drawn a touch nearer, so blades part around it
   vP = c; vSun = air.a; vTurn = a.w;
 }`;
 const DAISY_FS = `#version 300 es
@@ -320,7 +320,7 @@ export function createMeadow(canvas: HTMLCanvasElement) {
       const patch = (i % 5) / 5;
       const x = (patch * 2 - 0.8 + (Math.random() - 0.5) * 0.55) * SPREAD;
       const z = Z0 * 1.25 * Math.pow(8, Math.random() * 0.75 + (patch * 0.25));
-      flowers.set([x, z, 0.5 + Math.random() * 0.26, Math.random() * 6.283], i * 4);
+      flowers.set([x, z, 0.66 + Math.random() * 0.26, Math.random() * 6.283], i * 4);
     }
     gl.bufferData(gl.ARRAY_BUFFER, flowers, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);

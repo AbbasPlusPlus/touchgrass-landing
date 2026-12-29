@@ -376,17 +376,13 @@
   flex: 1;
   min-width: 0;
   padding: 20px 0 20px 20px;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
+  overflow-wrap: anywhere;
   font: 500 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.command code:focus-visible {
-  outline-offset: -3px;
 }
 .command button {
   flex: none;
   min-width: 104px;
+  min-height: 52px;
   margin: 7px;
   border-radius: 11px;
   background: var(--ink);

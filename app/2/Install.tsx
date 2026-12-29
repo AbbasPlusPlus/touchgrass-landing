@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { facts } from "@/lib/shared/facts";
 import { useCopy } from "@/lib/shared/useCopy";
 import s from "./two.module.css";
@@ -8,8 +9,13 @@ export function CopyCommand() {
   const { state, copy } = useCopy(facts.curl);
   return (
     <div className={s.command}>
-      <code tabIndex={0} role="region" aria-label="Install command">
-        {facts.curl}
+      <code>
+        {facts.curl.split(/(?<=\w\/)/).map((part) => (
+          <Fragment key={part}>
+            {part}
+            <wbr />
+          </Fragment>
+        ))}
       </code>
       <button type="button" onClick={copy}>
         {state === "copied" ? "Copied" : state === "failed" ? "Couldn’t copy" : "Copy the line"}

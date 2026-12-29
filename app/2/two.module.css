@@ -413,10 +413,6 @@
   overflow-wrap: anywhere;
   font: 500 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.command code:focus-visible {
-  outline-offset: -4px;
-  outline-color: var(--field);
-}
 .command button {
   width: 100%;
   min-height: 58px;
@@ -468,6 +464,9 @@
   font-family: var(--bowlby), system-ui, sans-serif;
   font-size: clamp(28px, 4.4vw, 84px);
   line-height: 1.06;
+}
+.end p {
+  text-wrap: balance;
 }
 .end p:last-child {
   color: var(--pink);

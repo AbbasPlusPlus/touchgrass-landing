@@ -53,7 +53,7 @@ void main(){
   vec3 d = uLight.xyz - p;
   float r2 = dot(d, d);
   vec3 L = d / sqrt(r2 + .001);
-  float fall = uLight.w / (1. + r2*1.7 + r2*r2*.9);
+  float fall = uLight.w / (1. + r2*1.05 + r2*r2*.34);
 
   float front = max(0., dot(N, L));
   float back  = max(0., dot(-N, L));                    // light coming through the leaf
@@ -66,7 +66,7 @@ void main(){
 
   // Far-off light, only enough to draw the tips of things.
   float moon = exp(-pow((p.x - uMoon.x)/uMoon.y, 2.));
-  c += vec3(.05,.24,.11) * moon * smoothstep(.2, 1., t) * .55 + vec3(.012,.055,.022) * smoothstep(.1, 1., t);
+  c += vec3(.05,.24,.11) * moon * smoothstep(.2, 1., t) * .55 + vec3(.022,.115,.042) * smoothstep(.1, 1., t);
   rim += vec3(.10,.42,.20) * moon * smoothstep(.2, 1., t) * .6;
 
   float depth = mix(.16, 1., smoothstep(0., .6, t)) * (1. - smoothstep(4.5, ${Z1.toFixed(1)}, z)*.86);
@@ -207,7 +207,7 @@ export function createNightGrass(canvas: HTMLCanvasElement) {
     const follow = 1 - Math.exp(-dt * (hand.on ? 7 : 1.4));
     light.x += (goal.x - light.x) * follow;
     light.y += (Math.min(1.1, goal.y) - light.y) * follow;
-    light.power += ((hand.on ? 9 : 7.5) - light.power) * (1 - Math.exp(-dt * 1.6));
+    light.power += ((hand.on ? 11.5 : 10) - light.power) * (1 - Math.exp(-dt * 1.6));
     rise += (1 - rise) * (1 - Math.exp(-dt * 1.8));
     draw(time + 4);
   };
@@ -215,7 +215,7 @@ export function createNightGrass(canvas: HTMLCanvasElement) {
     rise = 1;
     light.x = 0.66;
     light.y = 0.56;
-    light.power = 8;
+    light.power = 10;
     draw(4);
   };
 

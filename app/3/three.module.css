@@ -444,9 +444,7 @@
   flex: 1;
   min-width: 0;
   padding: 18px 20px;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
+  overflow-wrap: anywhere;
   font: inherit;
   font-size: 15px;
 }
@@ -454,9 +452,6 @@
   user-select: none;
   -webkit-user-select: none;
   color: var(--green);
-}
-.command code:focus-visible {
-  outline-offset: -2px;
 }
 .command button {
   flex: none;
