@@ -513,3 +513,10 @@
     height: 40svh;
   }
 }
+
+/* Short phones: keep the grass on the first screen. */
+@media (max-width: 860px) and (max-height: 700px) {
+  .title {
+    font-size: 13svh;
+  }
+}

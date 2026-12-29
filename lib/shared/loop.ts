@@ -3,14 +3,16 @@
  * is off-screen, when the tab is hidden, and when the visitor prefers reduced motion.
  *
  * `frame(time, dt)` gets seconds; `dt` is capped so coming back to the tab doesn't jump.
+ * Returning false from it ends the animation for good and leaves the still picture.
  * `still()` draws one finished frame for people who asked for less motion.
  */
 export function runWhileVisible(
   el: Element,
-  { frame, still }: { frame: (time: number, dt: number) => void; still: () => void },
+  { frame, still }: { frame: (time: number, dt: number) => boolean | void; still: () => void },
 ) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   let onScreen = false;
+  let settled = false;
   let raf = 0;
   let last = 0;
   let time = 0;
@@ -20,11 +22,15 @@ export function runWhileVisible(
     const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
     last = now;
     time += dt;
-    frame(time, dt);
+    if (frame(time, dt) === false) {
+      settled = true;
+      sync();
+      still();
+    }
   };
 
   const sync = () => {
-    const run = onScreen && !document.hidden && !reduce.matches;
+    const run = onScreen && !document.hidden && !reduce.matches && !settled;
     if (run && !raf) {
       last = 0;
       raf = requestAnimationFrame(tick);

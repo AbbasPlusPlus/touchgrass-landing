@@ -4,6 +4,7 @@
  * grass aside; a coarse grid of springs remembers the push, so it swings back after you.
  */
 import { runWhileVisible } from "@/lib/shared/loop";
+import { keepPace } from "@/lib/shared/pace";
 
 const SEGMENTS = 6;
 const VERTS = SEGMENTS * 2 + 1;
@@ -52,6 +53,8 @@ void main(){
   vec4 air = texture(uField, uv);   // push across, push away, gust, sunlight
   vec2 push = air.rg;
   float gust = air.b, sun = air.a;
+  float parted = smoothstep(.06, .7, length(push));
+  h *= 1. - parted*.22;
   float flutter = sin(T*(2.1+b.y*1.7) + a.w) * (.035 + gust*.07);
 
   vec2 off = vec2(.1 + gust*.62 + flutter, gust*.12) + b.zw + push;
@@ -85,6 +88,9 @@ void main(){
   c *= .74 + lit*.38 + thru*.1;
   c += vec3(.16,.17,.02)*gust*t;
   c *= mix(vec3(.62,.74,.80), vec3(1.08,1.06,.98), sun);
+  // Where the grass is parted you see down to its shaded roots, and the bent tips catch the sun.
+  c *= mix(vec3(1.), vec3(.40,.50,.46), parted*(1. - t*.8));
+  c += vec3(.15,.17,.04)*parted*t*t;
   float far = smoothstep(4., 17., z);
   c = mix(c, vec3(.56,.80,.30), far*.45);
   vCol = c;
@@ -234,8 +240,8 @@ class PushField {
       const d = Math.hypot(dx, dy);
       const near = hand.on && d < radius ? 1 - d / radius : 0;
       const f = near * near * (3 - 2 * near);
-      const tx = f * ((dx / (d + 12)) * 0.95 + hand.vx * 0.7);
-      const tz = f * ((-dy / (d + 12)) * 0.6 - hand.vy * 0.45);
+      const tx = f * ((dx / (d + 5)) * 1.15 + hand.vx * 0.8);
+      const tz = f * ((-dy / (d + 5)) * 0.7 + 0.25 - hand.vy * 0.5);
       const stiff = f > 0.02 ? 150 : 46;
       const damp = f > 0.02 ? 17 : 3.6;
       vel[k] += ((tx - data[m]) * stiff - vel[k] * damp) * dt;
@@ -376,35 +382,27 @@ export function createMeadow(canvas: HTMLCanvasElement) {
   };
 
   // If frames keep arriving late, draw less: first fewer pixels, then fewer blades.
-  let slow = 0;
-  let seen = 0;
-  const tune = (dt: number) => {
-    seen++;
-    if (dt > 0.024) slow++;
-    if (seen < 90) return;
-    if (slow > 45) {
-      if (dprCap > 1.25) {
-        dprCap = dprCap > 1.5 ? 1.5 : 1.25;
-        resize();
-      } else if (count > total * 0.45) {
-        count = Math.round(count * 0.75);
-      }
-    }
-    seen = slow = 0;
+  const sharpness = (cap: number) => () => {
+    dprCap = cap;
+    resize();
   };
+  const thin = () => {
+    count = Math.round(count * 0.72);
+  };
+  const onTime = keepPace([sharpness(1.5), sharpness(1.25), thin, thin]);
 
   let lastX = 0;
   let lastY = 0;
   const frame = (time: number, dt: number) => {
-    tune(dt);
     const clamp = (v: number) => Math.max(-1, Math.min(1, v));
     hand.vx += (clamp((hand.x - lastX) / dt / 900) - hand.vx) * 0.25;
     hand.vy += (clamp((hand.y - lastY) / dt / 900) - hand.vy) * 0.25;
     lastX = hand.x;
     lastY = hand.y;
-    field.springs(dt, hand, Math.min(150, 90 + w * 0.05));
+    field.springs(dt, hand, Math.min(190, 92 + w * 0.07));
     stillTime = time + 7.5;
     draw(stillTime);
+    return onTime();
   };
 
   const reach = (x: number, y: number) => {
@@ -469,11 +467,22 @@ function paintStill(canvas: HTMLCanvasElement) {
   const paint = () => {
     const w = (canvas.width = canvas.clientWidth);
     const h = (canvas.height = canvas.clientHeight);
-    const n = w * 2;
+    // Earth-green underneath, so no sky shows between the blades.
+    const under = ctx.createLinearGradient(0, h * 0.24, 0, h);
+    under.addColorStop(0, "#6fae3a");
+    under.addColorStop(1, "#1f5e16");
+    ctx.fillStyle = under;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, h * 0.29);
+    ctx.lineTo(w, h * 0.29);
+    ctx.lineTo(w, h);
+    ctx.fill();
+    const n = w * 4;
     for (let i = 0; i < n; i++) {
       const d = i / n;
       const x = Math.random() * w;
-      const y = h * (0.3 + 0.8 * d * d);
+      const y = h * (0.29 + 0.81 * d * d);
       const len = 14 + d * d * h * 0.36;
       ctx.fillStyle = `hsl(${88 + Math.random() * 22} ${50 + d * 14}% ${54 - d * 24 + Math.random() * 10}%)`;
       ctx.beginPath();

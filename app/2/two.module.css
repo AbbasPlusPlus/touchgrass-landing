@@ -411,7 +411,7 @@
   display: block;
   padding: 20px;
   overflow-wrap: anywhere;
-  font: 500 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 500 min(16px, 3.8vw)/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .command button {
   width: 100%;

@@ -3,6 +3,7 @@
  * them. The pointer carries the light. Left alone, it drifts through the field by itself.
  */
 import { runWhileVisible } from "@/lib/shared/loop";
+import { keepPace } from "@/lib/shared/pace";
 
 const SEGMENTS = 9;
 const VERTS = SEGMENTS * 2 + 1;
@@ -51,9 +52,9 @@ void main(){
   if (N.z > 0.) N = -N;
   vec3 V = normalize(vec3(0., ${CAM.height.toFixed(2)}, 0.) - p);
   vec3 d = uLight.xyz - p;
-  float r2 = dot(d, d);
-  vec3 L = d / sqrt(r2 + .001);
-  float fall = uLight.w / (1. + r2*1.05 + r2*r2*.34);
+  float r2 = dot(d, d) * clamp(3.2/uAspect, 1., 2.6);     // a smaller pool on narrow screens
+  vec3 L = d / sqrt(dot(d, d) + .001);
+  float fall = uLight.w / (1. + r2*1.2 + r2*r2*.42);
 
   float front = max(0., dot(N, L));
   float back  = max(0., dot(-N, L));                    // light coming through the leaf
@@ -61,7 +62,7 @@ void main(){
 
   vec3 leaf = mix(vec3(.04,.66,.14), vec3(.34,.90,.08), b.y);
   vec3 c = leaf * (front*1.1 + back*.9 + .10) * fall;
-  c += vec3(.62,1.,.40) * sheen * fall * .5;
+  c += vec3(.62,1.,.40) * sheen * fall * .34;
   vec3 rim = vec3(.55,1.,.42) * (back*.6 + front*.15) * fall;
 
   // Far-off light, only enough to draw the tips of things.
@@ -179,44 +180,39 @@ export function createNightGrass(canvas: HTMLCanvasElement) {
   };
 
   // If frames keep arriving late, draw less: first fewer pixels, then fewer blades.
-  let slow = 0;
-  let seen = 0;
-  const tune = (dt: number) => {
-    seen++;
-    if (dt > 0.024) slow++;
-    if (seen < 90) return;
-    if (slow > 45) {
-      if (dprCap > 1.25) {
-        dprCap = dprCap > 1.5 ? 1.5 : 1.25;
-        resize();
-      } else if (count > total * 0.5) {
-        count = Math.round(count * 0.75);
-      }
-    }
-    seen = slow = 0;
+  const sharpness = (cap: number) => () => {
+    dprCap = cap;
+    resize();
   };
+  const thin = () => {
+    count = Math.round(count * 0.72);
+  };
+  const onTime = keepPace([sharpness(1.5), sharpness(1.25), thin, thin]);
 
   const wander = (time: number) => ({
     x: 0.56 + Math.sin(time * 0.23 + 0.5) * 0.36,
     y: 0.52 + Math.sin(time * 0.37) * 0.14,
   });
 
+  let clock = 4;
   const frame = (time: number, dt: number) => {
-    tune(dt);
     const goal = hand.on ? { x: hand.x / w, y: 1 - hand.y / h } : wander(time);
     const follow = 1 - Math.exp(-dt * (hand.on ? 7 : 1.4));
     light.x += (goal.x - light.x) * follow;
     light.y += (Math.min(1.1, goal.y) - light.y) * follow;
-    light.power += ((hand.on ? 11.5 : 10) - light.power) * (1 - Math.exp(-dt * 1.6));
+    light.power += ((hand.on ? 10 : 9) - light.power) * (1 - Math.exp(-dt * 1.6));
     rise += (1 - rise) * (1 - Math.exp(-dt * 1.8));
-    draw(time + 4);
+    clock = time + 4;
+    draw(clock);
+    return onTime();
   };
   const still = () => {
     rise = 1;
     light.x = 0.66;
     light.y = 0.56;
-    light.power = 10;
-    draw(4);
+    light.power = 9;
+    clock = 4;
+    draw(clock);
   };
 
   const reach = (x: number, y: number) => {
@@ -240,16 +236,15 @@ export function createNightGrass(canvas: HTMLCanvasElement) {
 
   setup();
   resize();
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const ro = new ResizeObserver(() => {
     resize();
-    if (reduce.matches) still();
+    draw(clock);
   });
   ro.observe(canvas);
   const onLost = (e: Event) => e.preventDefault();
   const onRestored = () => {
     setup();
-    if (reduce.matches) still();
+    draw(clock);
   };
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
